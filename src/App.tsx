@@ -11,6 +11,7 @@ import { ExportToast } from './components/ExportToast';
 import { MobileTabBar, type MobileTabId } from './components/MobileTabBar';
 import { PageGridStage } from './components/PageGridStage';
 import { PageRail } from './components/PageRail';
+import { PwaInstallPrompt, type InstallModalView } from './components/PwaInstallPrompt';
 import { QaPreviewStage } from './components/QaPreviewStage';
 import { TextSnippetModal } from './components/TextSnippetModal';
 import { TopBar } from './components/TopBar';
@@ -35,16 +36,12 @@ import {
   rotateAllImagePages,
   sortPagesByName,
 } from './utils/pdfLayout';
+import { markWelcomeDismissed } from './utils/pwaInstall';
 import {
   resolveSmartBackAction,
   shouldKeepBackSentinel,
   type SmartBackState,
 } from './utils/smartBack';
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
 
 interface NavSnapshot {
   view: WorkspaceView;
@@ -79,7 +76,7 @@ export default function App() {
       ? 'done'
       : 'visible'
   );
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installModalView, setInstallModalView] = useState<InstallModalView>('none');
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
@@ -91,6 +88,8 @@ export default function App() {
   const exitTimerRef = useRef<number | null>(null);
   const navHistoryRef = useRef<NavSnapshot[]>([]);
   navHistoryRef.current = navHistory;
+  const installModalViewRef = useRef<InstallModalView>(installModalView);
+  installModalViewRef.current = installModalView;
 
   // Smooth initial launch curtain timing
   useEffect(() => {
@@ -103,39 +102,19 @@ export default function App() {
     };
   }, [splashPhase]);
 
-  // Chrome installability prompt & online/offline listeners
+  // Online/offline listeners
   useEffect(() => {
-    const onBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e as BeforeInstallPromptEvent);
-    };
-    const onAppInstalled = () => {
-      setInstallPrompt(null);
-    };
     const onOnline = () => setIsOffline(false);
     const onOffline = () => setIsOffline(true);
 
-    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
-    window.addEventListener('appinstalled', onAppInstalled);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', onAppInstalled);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
   }, []);
-
-  const handleInstallApp = useCallback(async () => {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
-    const { outcome } = await installPrompt.userChoice;
-    if (outcome === 'accepted') {
-      setInstallPrompt(null);
-    }
-  }, [installPrompt]);
 
   const commitPages = useCallback((updater: (prev: DocumentPage[]) => DocumentPage[]) => {
     setPages((prev) => {
@@ -249,6 +228,7 @@ export default function App() {
 
   // Smart Back button state & history sentinel management
   const backState: SmartBackState = {
+    isInstallModalOpen: installModalView !== 'none',
     isCropModalOpen,
     isTextModalOpen,
     isFiltersOpen,
@@ -267,6 +247,7 @@ export default function App() {
       sentinelActiveRef.current = true;
     }
   }, [
+    backState.isInstallModalOpen,
     backState.isCropModalOpen,
     backState.isTextModalOpen,
     backState.isFiltersOpen,
@@ -283,6 +264,12 @@ export default function App() {
       const action = resolveSmartBackAction(backStateRef.current);
 
       switch (action) {
+        case 'close-install':
+          if (installModalViewRef.current === 'welcome') {
+            markWelcomeDismissed();
+          }
+          setInstallModalView('none');
+          break;
         case 'close-crop':
           setIsCropModalOpen(false);
           break;
@@ -385,6 +372,11 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (installModalView !== 'none') {
+          if (installModalView === 'welcome') markWelcomeDismissed();
+          setInstallModalView('none');
+          return;
+        }
         if (isCropModalOpen) {
           setIsCropModalOpen(false);
           return;
@@ -401,7 +393,7 @@ export default function App() {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
-      if (isEditing || isTextModalOpen || isCropModalOpen) return;
+      if (isEditing || isTextModalOpen || isCropModalOpen || installModalView !== 'none') return;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -435,6 +427,7 @@ export default function App() {
     handleRedo,
     handleStepPage,
     handleUndo,
+    installModalView,
     isCropModalOpen,
     isTextModalOpen,
     pages.length,
@@ -678,8 +671,6 @@ export default function App() {
           onUndo={handleUndo}
           onRedo={handleRedo}
           selectedCount={selectedIds.size}
-          canInstall={installPrompt !== null}
-          onInstall={handleInstallApp}
           isOffline={isOffline}
         />
       </div>
@@ -823,6 +814,13 @@ export default function App() {
         errorMessage={errorMessage}
         onDismissResult={() => setExportResult(null)}
         onDismissError={() => setErrorMessage(null)}
+      />
+
+      {/* Cross-Platform PWA Install Welcome Modal, Floating Button & iOS Guide */}
+      <PwaInstallPrompt
+        ready={splashPhase === 'done'}
+        modalView={installModalView}
+        onModalViewChange={setInstallModalView}
       />
 
       {/* Smart Back Exit Confirmation Pill */}

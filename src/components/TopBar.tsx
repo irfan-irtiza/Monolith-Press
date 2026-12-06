@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, Loader2, MonitorDown, Redo2, Undo2, WifiOff } from 'lucide-react';
+import { Download, Loader2, Redo2, Undo2, WifiOff } from 'lucide-react';
 import type { WorkspaceView } from '../types/pdf';
 
 interface TopBarProps {
@@ -13,8 +13,6 @@ interface TopBarProps {
   onUndo: () => void;
   onRedo: () => void;
   selectedCount: number;
-  canInstall?: boolean;
-  onInstall?: () => void;
   isOffline?: boolean;
 }
 
@@ -35,8 +33,6 @@ export function TopBar({
   onUndo,
   onRedo,
   selectedCount,
-  canInstall = false,
-  onInstall,
   isOffline = false,
 }: TopBarProps) {
   return (
@@ -85,7 +81,7 @@ export function TopBar({
         })}
       </nav>
 
-      {/* Zone 3: Offline / Install / Undo-Redo / Primary Action */}
+      {/* Zone 3: Offline / Undo-Redo / Primary Action */}
       <div className="flex items-center gap-1.5 shrink-0">
         {isOffline && (
           <span
@@ -96,17 +92,6 @@ export function TopBar({
           >
             <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
-        )}
-        {canInstall && onInstall && (
-          <button
-            type="button"
-            onClick={onInstall}
-            aria-label="Install app"
-            title="Install app"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-zinc-200 hover:bg-white/12 hover:text-white cursor-pointer"
-          >
-            <MonitorDown className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
         )}
         <button
           type="button"

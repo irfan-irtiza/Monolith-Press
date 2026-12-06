@@ -1,4 +1,5 @@
 export interface SmartBackState {
+  isInstallModalOpen?: boolean;
   isCropModalOpen: boolean;
   isTextModalOpen: boolean;
   isFiltersOpen: boolean;
@@ -10,6 +11,7 @@ export interface SmartBackState {
 }
 
 export type SmartBackAction =
+  | 'close-install'
   | 'close-crop'
   | 'close-text'
   | 'close-filters'
@@ -24,6 +26,7 @@ export type SmartBackAction =
  * closes overlays, clears selections, or steps back through views before exiting.
  */
 export function resolveSmartBackAction(state: SmartBackState): SmartBackAction {
+  if (state.isInstallModalOpen) return 'close-install';
   if (state.isCropModalOpen) return 'close-crop';
   if (state.isTextModalOpen) return 'close-text';
   if (state.isFiltersOpen) return 'close-filters';

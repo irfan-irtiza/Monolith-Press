@@ -7,6 +7,7 @@ import {
 } from './smartBack';
 
 const BASE_ROOT: SmartBackState = {
+  isInstallModalOpen: false,
   isCropModalOpen: false,
   isTextModalOpen: false,
   isFiltersOpen: false,
@@ -18,6 +19,16 @@ const BASE_ROOT: SmartBackState = {
 };
 
 test('resolveSmartBackAction prioritizes modals, filters, selection, view history, and root', () => {
+  assert.equal(
+    resolveSmartBackAction({
+      ...BASE_ROOT,
+      isInstallModalOpen: true,
+      isCropModalOpen: true,
+      isTextModalOpen: true,
+    }),
+    'close-install'
+  );
+
   assert.equal(
     resolveSmartBackAction({
       ...BASE_ROOT,
